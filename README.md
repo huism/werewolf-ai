@@ -2,6 +2,8 @@
 
 一个用 Python 实现的六人、九人多智能体狼人杀模拟器。裁判负责发牌、校验行动和结算，每位玩家分别根据自己的身份、私人消息和公开讨论做决定。
 
+从[项目资料索引](docs/README.md)可查阅设计方案、实现方案、测试方案、代码结构，以及它们引用的规则、源码和素材。
+
 ## 本地运行
 
 ### 启动本地服务器
@@ -72,7 +74,7 @@ python -m unittest discover -s tests -v
 
 规则和信息分发位于 `werewolf/game.py`，本地策略和模型适配位于 `werewolf/agents.py`。浏览器和终端共用同一个裁判实现。
 
-<details>
+<details id="artwork">
 <summary>村庄插画的生成信息</summary>
 
 观战桌的[村庄夜景](werewolf/web/village.webp)使用内置 ImageGen 生成，保存为 WebP。生成提示词如下。
