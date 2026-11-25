@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101614">
+  <title>雾林议会 · AI 狼人杀观战台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="wolf" viewBox="0 0 24 24"><path d="m3 3 6 4 3-1 3 1 6-4-1 10-8 8-8-8zM4 5l4 8 4 6 4-6 4-8M7 11l3 1m7-1-3 1m-4 4h4"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3q4 1 4 6"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11z"/></symbol>
+    <symbol id="journal" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 3v18m3-12h5m-5 4h5"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+    <symbol id="speech" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 0 1 7-13h2a8 8 0 0 1 8 8zM8 10h8m-8 4h5"/></symbol>
+    <symbol id="vote" viewBox="0 0 24 24"><path d="m9 4 5-3 5 7-5 4zM6 10l-3 5v6h18v-6l-3-4M3 15h18"/></symbol>
+    <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m2 12 10-9 10 9M5 10v11h14V10m-10 11v-7h6v7"/></symbol>
+    <symbol id="feather" viewBox="0 0 24 24"><path d="M4 21 17 7M6 16C3 8 11 2 21 3c0 10-5 17-15 13zm2-3h5m-1-4h5"/></symbol>
+    <symbol id="leaf" viewBox="0 0 24 24"><path d="M4 20C1 9 9 3 21 3c0 10-5 18-15 15m-3 4L16 8m-7 7v-5m3 2h5"/></symbol>
+    <symbol id="flame" viewBox="0 0 24 24"><path d="M13 2q1 6 5 9 3-2 2-5 6 16-8 16C2 22 1 14 6 8q-1 5 2 5 5-6 5-11zM10 21q-3-4 2-9 0 3 3 6 0 2-2 3"/></symbol>
+    <symbol id="bird" viewBox="0 0 24 24"><path d="m2 18 6-7q3-7 8-7 4 0 4 4l2 1-4 2q-2 8-11 7l-4 3m2-4q7 0 10-7m-4 8-1 3m4-4v4"/></symbol>
+    <symbol id="sprout" viewBox="0 0 24 24"><path d="M12 22v-9C6 14 3 10 3 5q10 0 9 8c0-7 5-11 10-11 0 7-3 12-10 12M7 9l5 4 6-6"/></symbol>
+    <symbol id="mountain" viewBox="0 0 24 24"><path d="m1 20 8-15 4 7 3-5 7 13zM6 11l3 1 2-3m3 3 2 1 2-2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 3v18l14-9z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8-16v16"/></symbol>
+    <symbol id="step-icon" viewBox="0 0 24 24"><path d="m5 5 10 7-10 7zM19 5v14"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+  </defs></svg>
+  <header class="mast"><div class="mast-inner">
+    <div class="brand"><span class="brand-mark"><svg><use href="#wolf"/></svg></span><span>雾林议会</span><span class="wordmark">WEREWOLF</span></div>
+    <nav aria-label="对局工具"><button id="rules"><svg><use href="#book"/></svg><span>规则手册</span></button><button id="new"><svg><use href="#reset"/></svg><span>新开一局</span></button></nav>
+  </div></header>
+  <main>
+    <div class="heading"><div><div class="eyebrow"><i></i> AI 狼人杀模拟器</div><h1>对局观战台</h1></div>
+      <div class="viewer-tools"><button id="join" class="join" hidden>亲自入座</button>
+        <div class="views" aria-label="观战视角" hidden><button data-view="public" aria-pressed="true"><svg><use href="#people"/></svg>公开视角</button><button data-view="all" aria-pressed="false"><svg><use href="#eye"/></svg>上帝视角</button></div>
+        <span id="my-view" hidden></span>
+      </div>
+    </div>
+    <div class="layout">
+      <section class="table-panel panel" aria-label="议事圆桌">
+        <div class="panel-head"><h2><svg><use href="#moon"/></svg>议事圆桌</h2><span class="population" id="population">正在就座</span></div>
+        <div class="board">
+          <div class="board-frame" aria-hidden="true"></div>
+          <div id="seats"></div>
+          <div class="board-caption"><span id="round">游戏准备</span><strong id="phase">等待入夜</strong></div>
+        </div>
+        <div class="step-status" aria-live="polite"><strong id="progress-label">等待发牌</strong><span id="next-label"></span></div>
+        <div class="step-clock" aria-hidden="true"><i></i></div>
+        <div class="transport">
+          <div class="transport-buttons"><button class="primary" id="auto" disabled><svg><use href="#play"/></svg><span>自动推演</span></button>
+          <button class="secondary" id="step" disabled><svg><use href="#step-icon"/></svg><span>单步推进</span></button></div>
+          <label class="speed">每步 <select id="speed" aria-label="自动推演每步时长"><option value="3000">3 秒</option><option value="1500">1.5 秒</option><option value="750">0.75 秒</option></select></label>
+        </div>
+      </section>
+      <section class="journal panel"><div class="panel-head"><h2><svg><use href="#journal"/></svg>对局记录</h2><span id="event-count" class="meta"></span></div>
+        <div id="log" role="log" aria-label="对局记录" aria-live="polite" tabindex="0"></div>
+        <div class="log-footer"><svg><use href="#eye"/></svg><span id="visibility">仅显示全桌公开的信息</span><button id="latest" hidden>回到最新</button></div>
+      </section>
+    </div>
+    <section class="lineup panel" id="lineup" aria-label="本局阵容"></section>
+    <footer><span id="engine"></span><span id="seed-info"></span></footer>
+    <div id="notice" role="status"></div>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" aria-label="关闭"><svg><use href="#close-icon"/></svg></button></div><div id="dialog-body"></div></dialog>
+  <dialog id="turn-dialog" aria-labelledby="turn-title"><div class="dialog-head"><h2 id="turn-title">轮到你了</h2><span id="turn-seat" class="meta"></span></div>
+    <form id="turn-form">
+      <p id="turn-hint"></p>
+      <label id="speech-field">公开发言<textarea id="my-speech" rows="3" maxlength="400" placeholder="把你的判断说给全桌听"></textarea></label>
+      <label><span id="choice-label">行动目标</span><select id="my-choice" required></select></label>
+      <label>私密备注（可选）<input id="my-reason" maxlength="160" placeholder="记下这次选择的依据"></label>
+      <p id="turn-error" role="status"></p>
+      <div class="turn-buttons"><button type="button" id="look-table" class="secondary">先看牌桌</button><button type="submit" id="submit-action" class="dialog-action">确认行动</button></div>
+    </form>
+  </dialog>
+</body></html>
