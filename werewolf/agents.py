@@ -23,6 +23,12 @@ class Personality:
     commitment: float # This seat previously named the candidate
     risk: float       # Willingness to spend potions or act on limited evidence
 
+    def observation(self):
+        return {"name": self.name, "approach": self.approach, "speech_example": self.speech,
+                "evidence_weights": {"他人点名": self.consensus, "查验声明": self.claim,
+                                     "已开票向": self.ballot, "对方曾投我": self.defense,
+                                     "自己此前点名": self.commitment}, "risk": self.risk}
+
 
 PERSONALITIES = (
     Personality("求证型", "优先核对查验声明，孤立的指控权重低。", "关于{n}号，有谁能给出可以核对的依据？", .18, 2.4, .25, .25, .5, .3),
@@ -43,20 +49,15 @@ class LocalAgent:
         self.rng = random.Random(seed)
         self.personality = personality
 
-    def decide(self, view):
-        action, options = view["action"], view["options"]
+    def public_evidence(self, view):
+        """Sum public clues by candidate using this seat's dealt personality."""
         profile = self.personality
-        wolves = set(view.get("pack", []))
-        checks = view.get("checks", {})
-        history = view["history"]
-        scores = {p["seat"]: self.rng.uniform(0, .4 + profile.risk) for p in view["players"]}
-        signals = {s: {} for s in scores}
+        signals = {p["seat"]: {} for p in view["players"]}
 
         def weigh(seat, weight, reason):
-            scores[seat] += weight
             signals[seat][reason] = signals[seat].get(reason, 0) + weight
 
-        for event in history:
+        for event in view["history"]:
             target, actor = event.get("target"), event.get("actor")
             if target is None:
                 continue
@@ -71,7 +72,23 @@ class LocalAgent:
                 weigh(target, profile.ballot, "已公开的票型指向这个座位")
                 if target == self.seat:
                     weigh(actor, profile.defense, "这个座位曾投过我")
-            elif event["kind"] == "witch_info":
+        return signals
+
+    def decide(self, view):
+        action, options = view["action"], view["options"]
+        profile = self.personality
+        wolves = set(view.get("pack", []))
+        checks = view.get("checks", {})
+        history = view["history"]
+        signals = self.public_evidence(view)
+        scores = {s: self.rng.uniform(0, .4 + profile.risk) + sum(clues.values()) for s, clues in signals.items()}
+
+        def weigh(seat, weight, reason):
+            scores[seat] += weight
+            signals[seat][reason] = signals[seat].get(reason, 0) + weight
+
+        for event in history:
+            if event["kind"] == "witch_info" and (target := event.get("target")) is not None:
                 scores[target] -= 100
         for seat, evil in checks.items():
             weigh(seat, 100 if evil else -100, "我亲自查验过这个座位的阵营")
@@ -139,12 +156,40 @@ class ChatModel:
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
         self.key = key
+        self.optional_fields = ("reasoning_effort", "response_format")
+
+    def _complete(self, payload, response_format):
+        headers = {"Content-Type": "application/json"}
+        if self.key:
+            headers["Authorization"] = f"Bearer {self.key}"
+        options = {"reasoning_effort": "none", "response_format": response_format}
+        fields = self.optional_fields
+        while True:
+            body = {**payload, **{key: options[key] for key in fields}}
+            request = Request(self.url, json.dumps(body).encode(), headers)
+            try:
+                with urlopen(request, timeout=120) as response:
+                    result = json.load(response)
+            except HTTPError as exc:
+                if not fields or exc.code not in (400, 422):
+                    raise
+                exc.close()
+                # Keep structured output if possible, then try plain Chat Completions.
+                fields = fields[1:]
+                continue
+            self.optional_fields = fields
+            return result
 
     def decide(self, view):
         instruction = (
             "你是一位独立的狼人杀玩家。table 给出了本桌阵容和狼方胜利条件，所有狼人出局则好人胜。"
-            "用 persona 中的性格偏好权衡线索，尤其在多人可选时据此决定票向、发言和技能。"
-            "已知阵营信息优先。reason 写出影响这个选择的具体依据。"
+            "persona 是你自己的性格卡。evidence_weights 中权重越高，对应线索越影响你的判断；"
+            "risk 越接近1，证据有限时越愿意用药或开枪。结合身份目标决定票向和技能。"
+            "public_evidence 按本席性格对公开疑点打分，从高到低排列。persona_priority 是据此算出的"
+            "投票或点名首选席号。首选非空时优先从中选择；如有更强的身份信息或战术依据，解释为何偏离。"
+            "发言用 speech_example 的语气回应桌上事实。其他人的性格不能作为身份线索。"
+            "已知阵营信息优先。先用 reason 写明最影响选择的已知线索；涉及座位时点明据此选择的座位。"
+            "最后填写 choice，确保它与 reason、公开发言指向同一选择。"
             "history 是你能听见的记录，其他玩家的发言可能是谎言。只能选择 options 中的值，保持类型。"
             "hunt 为狼队袭击提议，inspect 为查验，witch 为用药，vote 为投票，shot 为猎人技能（0 为放弃）。"
             "speak 时 choice 是你公开怀疑的座位，0 表示不点名，用 text 给出一段简短中文桌上发言。"
@@ -155,27 +200,17 @@ class ChatModel:
             {"role": "system", "content": instruction},
             {"role": "user", "content": json.dumps(view, ensure_ascii=False)},
         ]}
-        if self.model.rsplit("/", 1)[-1].partition(":")[0].lower() == "glm-4.7-flash":
-            # Ollama's thinking mode can spend the turn on reasoning before emitting a move.
-            options = view["options"]
-            properties = {
-                "choice": {"type": "integer" if type(options[0]) is int else "string", "enum": options},
-                "reason": {"type": "string"},
-            }
-            if view["action"] == "speak":
-                properties["text"] = {"type": "string"}
-            schema = {"type": "object", "properties": properties,
-                      "required": list(properties), "additionalProperties": False}
-            payload.update(reasoning_effort="none", response_format={
-                "type": "json_schema", "json_schema": {"name": "werewolf_move", "strict": True, "schema": schema},
-            })
-        headers = {"Content-Type": "application/json"}
-        if self.key:
-            headers["Authorization"] = f"Bearer {self.key}"
+        options = view["options"]
+        properties = {"reason": {"type": "string"}}
+        if view["action"] == "speak":
+            properties["text"] = {"type": "string"}
+        properties["choice"] = {"type": "integer" if type(options[0]) is int else "string", "enum": options}
+        schema = {"type": "object", "properties": properties,
+                  "required": list(properties), "additionalProperties": False}
+        response_format = {"type": "json_schema", "json_schema": {
+            "name": "werewolf_move", "strict": True, "schema": schema}}
         try:
-            request = Request(self.url, json.dumps(payload).encode(), headers)
-            with urlopen(request, timeout=25) as response:
-                envelope = json.load(response)
+            envelope = self._complete(payload, response_format)
             content = envelope["choices"][0]["message"]["content"].strip()
             if content.startswith("```") and content.endswith("```"):
                 content = content.partition("\n")[2][:-3].strip()

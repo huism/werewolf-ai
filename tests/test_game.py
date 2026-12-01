@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from werewolf.__main__ import model_settings
 from werewolf.agents import ChatModel, LocalAgent, ModelFailure, PERSONALITIES
@@ -193,7 +194,7 @@ class GameTests(unittest.TestCase):
             root = Path(directory)
             (root / ".env").write_text(
                 '# 本地模型\nWEREWOLF_BASE_URL=http://localhost:11434/v1\n'
-                'WEREWOLF_MODEL="glm-4.7-flash:latest"\nWEREWOLF_API_KEY=test=only\n',
+                'WEREWOLF_MODEL="example-model"\nWEREWOLF_API_KEY=test=only\n',
                 encoding="utf-8-sig",
             )
             with patch("werewolf.__main__.__file__", str(root / "werewolf" / "__main__.py")), \
@@ -203,8 +204,8 @@ class GameTests(unittest.TestCase):
                     "WEREWOLF_MODEL": "override", "WEREWOLF_API_KEY": "test=only",
                 })
 
-    def test_glm_requests_constrain_each_action_to_legal_options(self):
-        model = ChatModel("http://localhost:11434/v1", "glm-4.7-flash:latest")
+    def test_chat_requests_constrain_each_action_to_legal_options(self):
+        model = ChatModel("http://localhost:1234/v1", "deployment/any-name:v2")
         for action, options in (("speak", [0, 2]), ("vote", [2, 3]), ("witch", ["pass", "save"])):
             result = {"choice": options[0], "reason": "测试依据"}
             if action == "speak":
@@ -213,10 +214,29 @@ class GameTests(unittest.TestCase):
             with patch("werewolf.agents.urlopen", return_value=BytesIO(json.dumps(envelope).encode())) as post:
                 self.assertEqual(model.decide({"action": action, "options": options}), result)
                 payload = json.loads(post.call_args.args[0].data)
-                self.assertEqual(payload["reasoning_effort"], "none")
+                self.assertEqual(set(payload), {"messages", "model", "reasoning_effort", "response_format"})
+                self.assertEqual(payload["model"], "deployment/any-name:v2")
                 schema = payload["response_format"]["json_schema"]["schema"]
                 self.assertEqual(schema["properties"]["choice"]["enum"], options)
                 self.assertEqual(set(schema["required"]), set(result))
+
+    def test_chat_uses_the_optional_fields_accepted_by_the_endpoint(self):
+        for rejected in ((400,), (422, 400)):
+            with self.subTest(rejected=rejected):
+                model = ChatModel("http://localhost:1234/v1", "custom-alias")
+                errors = [HTTPError(model.url, status, "Unsupported parameter", {}, None) for status in rejected]
+                move = {"choice": 2, "reason": "已公开的选票指向2号。"}
+                body = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+                view = {"action": "vote", "options": [2, 3]}
+                with patch("werewolf.agents.urlopen", side_effect=[*errors, BytesIO(body), BytesIO(body)]) as post:
+                    self.assertEqual(model.decide(view), move)
+                    self.assertEqual(model.decide(view), move)
+                requests = [json.loads(call.args[0].data) for call in post.call_args_list]
+                expected = requests[0].copy()
+                for index, field in enumerate(("reasoning_effort", "response_format")[:len(errors)], 1):
+                    del expected[field]
+                    self.assertEqual(requests[index], expected)
+                self.assertEqual(requests[-1], expected)
 
     def test_chat_protocol_and_invalid_reply_fallback(self):
         model = ChatModel("http://localhost:1234/v1", "test-model")
@@ -256,6 +276,19 @@ class GameTests(unittest.TestCase):
             self.assertEqual(vote["choice"], expected)
             self.assertIn(style, vote["reason"])
             self.assertIn(str(expected), agent.decide({**view, "action": "speak"})["text"])
+
+            recorder = Recorder()
+            game = Game(9, recorder)
+            game.profiles[1] = profiles[style]
+            game.agents[1] = agent
+            for event in view["history"]:
+                game._emit(event["kind"], event.get("text", ""), actor=event["actor"], target=event["target"])
+            game._prepare_vote([])
+            game.step()
+            evidence = recorder.views[0]["public_evidence"]
+            self.assertEqual(max(evidence, key=lambda row: row["total"])["seat"], expected)
+            self.assertEqual(recorder.views[0]["persona_priority"], [expected])
+            self.assertEqual(recorder.views[0]["persona"]["name"], style)
 
     def test_player_turns_pause_validate_and_resume_for_all_roles(self):
         actions, roles = set(), set()

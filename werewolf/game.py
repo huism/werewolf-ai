@@ -65,7 +65,7 @@ class Game:
         if seat == self.human:
             return (yield {"action": action, "options": list(options), **details})
         profile = self.profiles[seat]
-        view = {"seat": seat, "role": role, "persona": f"{profile.name}：{profile.approach}", "table": self.config.copy(),
+        view = {"seat": seat, "role": role, "persona": profile.observation(), "table": self.config.copy(),
                 "day": self.day, "action": action, "options": options, "players": self._players(),
                 "history": [dict(event) for audience, event in self.events
                             if audience is None or seat in audience], **details}
@@ -74,6 +74,17 @@ class Game:
         elif role == "预言家":
             view["checks"] = self.checks.copy()
         if self.model and not self.fallback:
+            clues = self.agents[seat].public_evidence(view)
+            view["public_evidence"] = [
+                {"seat": candidate, "total": round(sum(signals.values()), 3), "signals": signals}
+                for candidate, signals in clues.items() if signals
+            ]
+            view["public_evidence"].sort(key=lambda row: row["total"], reverse=True)
+            if action in ("vote", "speak"):
+                eligible = [row for row in view["public_evidence"] if row["seat"] in options]
+                view["persona_priority"] = [
+                    row["seat"] for row in eligible if row["total"] == eligible[0]["total"]
+                ]
             try:
                 return self.model.decide(view)
             except ModelFailure as exc:

@@ -142,6 +142,12 @@ class ServerTests(unittest.TestCase):
                 self.assertLess(state["version"], 250)
             self.assertFalse(state["fallback"])
             self.assertEqual({v["seat"] for v in model_server.observations}, set(range(1, 7)))
+            for view in model_server.observations:
+                profile = table.game.profiles[view["seat"]]
+                self.assertEqual(view["persona"]["name"], profile.name)
+                self.assertEqual(view["persona"]["evidence_weights"]["对方曾投我"], profile.defense)
+                self.assertEqual(view["persona"]["risk"], profile.risk)
+                self.assertEqual(view["persona"]["speech_example"], profile.speech)
             self.assertEqual(post("new", state, players=8)[0], 400)
             self.assertEqual(post("new", state, rule="invalid")[0], 400)
             self.assertEqual(read("/api/game")["id"], state["id"])
