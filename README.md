@@ -2,19 +2,21 @@
 
 一个用 Python 实现的六人、九人多智能体狼人杀模拟器。裁判负责发牌、校验行动和结算，每位玩家分别根据自己的身份、私人消息和公开讨论做决定。
 
-从[项目资料索引](docs/README.md)可查阅设计方案、实现方案、测试方案、代码结构，以及它们引用的规则、源码和素材。
+首次体验可以用内置策略完整打完一局，无需注册账号、下载模型或安装 Python 第三方库。开发资料见[项目资料索引](docs/README.md)，参与开发见[贡献指南](CONTRIBUTING.md)。
 
 ## 本地运行
 
 ### 启动本地服务器
 
-在仓库根目录打开 PowerShell，用 Python 3.10 或更高版本运行以下命令。默认模式只需标准库。
+从 GitHub 克隆本仓库或通过 **Code → Download ZIP** 下载并解压，进入包含 `werewolf` 和 `tests` 的目录。安装 Python 3.10 或更高版本后，在终端执行：
 
 ```powershell
 python -m werewolf
 ```
 
 启动后打开 [本地观战台](http://127.0.0.1:8765/)。服务器在当前终端持续运行，按 `Ctrl+C` 停止。
+
+点击「自动推演」观看第一局，或点击「单步推进」逐人观察。若系统使用 `python3`（macOS/Linux）或 `py`（Windows）启动 Python，下文的 `python` 可相应替换。
 
 如果默认端口 `8765` 已被占用，可以用 `--port` 指定其他端口。
 
@@ -50,7 +52,7 @@ python -m werewolf --simulate --players 9 --rule edge --seed 42 --omniscient
 
 默认玩家使用本地策略，根据查验、发言、票型和各自倾向选择行动。加上 `--llm` 后，每次决策都会单独请求一个兼容 Chat Completions 的服务。所有座位可以共用一个模型，传给模型的历史与合法选项按座位隔离。模型返回 `choice` 和一条简短的 `reason`，公开发言另用 `text` 字段。裁判把 `reason` 单独存入观战记录。
 
-启动时会读取项目根目录的 `.env`，终端中已设置的同名环境变量优先。以本机 Ollama 为例，在 `.env` 中配置以下两项。服务需要鉴权时再填入 `WEREWOLF_API_KEY`。
+首次使用模型时，将 [.env.example](.env.example) 复制为项目根目录的 `.env`，填入服务地址和实际模型名。终端中已设置的同名环境变量优先。以已启动的本机 Ollama 为例，配置如下。服务需要鉴权时再填写 `WEREWOLF_API_KEY`。
 
 ```dotenv
 WEREWOLF_BASE_URL=http://localhost:11434/v1
@@ -103,11 +105,15 @@ python -m werewolf --llm --log-level DEBUG --log-file logs/werewolf.log
 
 ## 验证
 
+在项目根目录执行测试，成功时最后一行显示 `OK`。测试使用本机临时端口和模拟模型服务，无需 API 密钥或运行中的 Ollama。
+
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
 规则和信息分发位于 `werewolf/game.py`，本地策略和模型适配位于 `werewolf/agents.py`。浏览器和终端共用同一个裁判实现。
+
+贡献与测试流程见[贡献指南](CONTRIBUTING.md)，安全问题见[报告说明](SECURITY.md)。项目采用 [MIT 许可证](LICENSE)。
 
 <details id="artwork">
 <summary>村庄插画的生成信息</summary>

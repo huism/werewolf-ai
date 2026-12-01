@@ -13,6 +13,7 @@
 
 | 我要做什么 | 直接入口 |
 | --- | --- |
+| 准备首次贡献或报告安全问题 | [贡献指南](../CONTRIBUTING.md) · [安全报告](../SECURITY.md) · [MIT 许可证](../LICENSE) · [持续集成](../.github/workflows/ci.yml) |
 | 启动服务、换端口、终端模拟或配置模型 | [根目录 README](../README.md) · [命令行参数](../werewolf/__main__.py) |
 | 调整运行日志或排查故障 | [级别、文件和启动示例](../README.md#运行日志) · [日志配置实现](../werewolf/logging_config.py) |
 | 核对板型、胜法和规则出处 | [项目采用的规则与出处](../README.md#本桌规则) · [板型配置](../werewolf/rules.py) · [裁判结算](../werewolf/game.py) |
