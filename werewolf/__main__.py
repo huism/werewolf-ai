@@ -1,11 +1,29 @@
 import argparse
 import os
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .agents import ChatModel
 from .game import Game
 from .rules import BOARDS, RULES
 from .server import TableServer
+
+
+def model_settings():
+    """Read the project's model settings, with the process environment taking priority."""
+    keys = ("WEREWOLF_BASE_URL", "WEREWOLF_MODEL", "WEREWOLF_API_KEY")
+    settings = {}
+    path = Path(__file__).resolve().parent.parent / ".env"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            name, sep, value = line.strip().removeprefix("export ").partition("=")
+            name = name.strip()
+            if sep and name in keys:
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                    value = value[1:-1]
+                settings[name] = value
+    return {name: os.getenv(name, settings.get(name, "")) for name in keys}
 
 
 def main():
@@ -24,12 +42,13 @@ def main():
         parser.error("种子范围为 0 到 4294967295")
     model = None
     if args.llm:
-        base = os.getenv("WEREWOLF_BASE_URL", "")
-        model_id = os.getenv("WEREWOLF_MODEL", "")
+        settings = model_settings()
+        base = settings["WEREWOLF_BASE_URL"]
+        model_id = settings["WEREWOLF_MODEL"]
         url = urlsplit(base)
         if url.scheme not in ("http", "https") or not url.netloc or not model_id:
             parser.error("--llm 需要设置 WEREWOLF_BASE_URL 和 WEREWOLF_MODEL")
-        model = ChatModel(base, model_id, os.getenv("WEREWOLF_API_KEY"))
+        model = ChatModel(base, model_id, settings["WEREWOLF_API_KEY"])
     if args.simulate:
         game = Game(args.seed, model, args.players, args.rule)
         print(f"雾林议会 · {args.players}人{game.config['name']} · 种子 {game.seed}")

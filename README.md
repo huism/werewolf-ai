@@ -48,11 +48,16 @@ python -m werewolf --simulate --players 9 --rule edge --seed 42 --omniscient
 
 默认玩家使用本地策略，根据查验、发言、票型和各自倾向选择行动。加上 `--llm` 后，每次决策都会单独请求一个兼容 Chat Completions 的服务。所有座位可以共用一个模型，传给模型的历史与合法选项按座位隔离。模型返回 `choice` 和一条简短的 `reason`，公开发言另用 `text` 字段。裁判把 `reason` 单独存入观战记录。
 
-下面以一个已经在本机运行的兼容服务为例。把地址和模型标识换成服务实际提供的值；需要鉴权时，通过环境变量 `WEREWOLF_API_KEY` 设置密钥。
+启动时会读取项目根目录的 `.env`，终端中已设置的同名环境变量优先。以本机 Ollama 为例，在 `.env` 中配置以下两项。服务需要鉴权时再填入 `WEREWOLF_API_KEY`。
+
+```dotenv
+WEREWOLF_BASE_URL=http://localhost:11434/v1
+WEREWOLF_MODEL=glm-4.7-flash:latest
+```
+
+启动观战台，在牌桌底部可核对当前决策引擎名称。
 
 ```powershell
-$env:WEREWOLF_BASE_URL = "http://127.0.0.1:8000/v1"
-$env:WEREWOLF_MODEL = "你的模型标识"
 python -m werewolf --llm
 ```
 

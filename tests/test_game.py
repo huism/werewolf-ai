@@ -2,8 +2,11 @@ import json
 import unittest
 from collections import Counter
 from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from werewolf.__main__ import model_settings
 from werewolf.agents import ChatModel, LocalAgent, ModelFailure, PERSONALITIES
 from werewolf.game import Game
 from werewolf.rules import BOARDS
@@ -184,6 +187,36 @@ class GameTests(unittest.TestCase):
         self.assertTrue(all(v["options"] == [1, 2] for v in bot.views))
         self.assertEqual(len(game.alive), 6)
         self.assertEqual(game.upcoming, "night")
+
+    def test_project_model_settings_and_environment_override(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".env").write_text(
+                '# 本地模型\nWEREWOLF_BASE_URL=http://localhost:11434/v1\n'
+                'WEREWOLF_MODEL="glm-4.7-flash:latest"\nWEREWOLF_API_KEY=test=only\n',
+                encoding="utf-8-sig",
+            )
+            with patch("werewolf.__main__.__file__", str(root / "werewolf" / "__main__.py")), \
+                    patch.dict("os.environ", {"WEREWOLF_MODEL": "override"}, clear=True):
+                self.assertEqual(model_settings(), {
+                    "WEREWOLF_BASE_URL": "http://localhost:11434/v1",
+                    "WEREWOLF_MODEL": "override", "WEREWOLF_API_KEY": "test=only",
+                })
+
+    def test_glm_requests_constrain_each_action_to_legal_options(self):
+        model = ChatModel("http://localhost:11434/v1", "glm-4.7-flash:latest")
+        for action, options in (("speak", [0, 2]), ("vote", [2, 3]), ("witch", ["pass", "save"])):
+            result = {"choice": options[0], "reason": "测试依据"}
+            if action == "speak":
+                result["text"] = "测试发言"
+            envelope = {"choices": [{"message": {"content": json.dumps(result)}}]}
+            with patch("werewolf.agents.urlopen", return_value=BytesIO(json.dumps(envelope).encode())) as post:
+                self.assertEqual(model.decide({"action": action, "options": options}), result)
+                payload = json.loads(post.call_args.args[0].data)
+                self.assertEqual(payload["reasoning_effort"], "none")
+                schema = payload["response_format"]["json_schema"]["schema"]
+                self.assertEqual(schema["properties"]["choice"]["enum"], options)
+                self.assertEqual(set(schema["required"]), set(result))
 
     def test_chat_protocol_and_invalid_reply_fallback(self):
         model = ChatModel("http://localhost:1234/v1", "test-model")

@@ -155,6 +155,20 @@ class ChatModel:
             {"role": "system", "content": instruction},
             {"role": "user", "content": json.dumps(view, ensure_ascii=False)},
         ]}
+        if self.model.rsplit("/", 1)[-1].partition(":")[0].lower() == "glm-4.7-flash":
+            # Ollama's thinking mode can spend the turn on reasoning before emitting a move.
+            options = view["options"]
+            properties = {
+                "choice": {"type": "integer" if type(options[0]) is int else "string", "enum": options},
+                "reason": {"type": "string"},
+            }
+            if view["action"] == "speak":
+                properties["text"] = {"type": "string"}
+            schema = {"type": "object", "properties": properties,
+                      "required": list(properties), "additionalProperties": False}
+            payload.update(reasoning_effort="none", response_format={
+                "type": "json_schema", "json_schema": {"name": "werewolf_move", "strict": True, "schema": schema},
+            })
         headers = {"Content-Type": "application/json"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
