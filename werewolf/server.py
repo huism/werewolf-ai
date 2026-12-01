@@ -43,7 +43,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def log_request(self, code="-", size="-"):
-        status = int(code) if str(code).isdigit() else 0
+        try:
+            status = int(code)
+        except (TypeError, ValueError):
+            status = 0
         route = getattr(self, "path", "").partition("?")[0]
         if route not in ASSETS and route not in ("/api/game", "/api/step", "/api/action", "/api/new"):
             route = "<unknown>"
