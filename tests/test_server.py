@@ -3,7 +3,7 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
-from http.client import HTTPConnection
+from http.client import HTTPConnection, RemoteDisconnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -104,6 +104,23 @@ class ServerTests(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
         return f"http://127.0.0.1:{server.server_port}"
+
+    def test_request_diagnostics_omit_raw_client_data_and_exception_text(self):
+        table = TableServer(0)
+        url = self.serve(table)
+        with self.assertLogs("werewolf.server", level="DEBUG") as captured:
+            with self.assertRaises(HTTPError) as response:
+                urlopen(Request(url + "/private-marker?key=private-marker",
+                                headers={"Cookie": "seat=private-marker"}), timeout=5)
+            response.exception.close()
+            with patch.object(table.game, "snapshot", side_effect=ValueError("private-marker")):
+                with self.assertRaises(RemoteDisconnected):
+                    urlopen(url + "/api/game", timeout=5)
+        output = "\n".join(captured.output)
+        self.assertIn("WARNING:werewolf.server:HTTP method=GET route=<unknown> status=404", output)
+        self.assertIn("ERROR:werewolf.server:", output)
+        self.assertIn("error=ValueError", output)
+        self.assertNotIn("private-marker", output)
 
     def test_spectator_and_model_complete_a_game_over_http(self):
         model_server = ThreadingHTTPServer(("127.0.0.1", 0), MockCompletion)

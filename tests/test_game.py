@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from werewolf.__main__ import model_settings
+from werewolf.__main__ import model_settings, project_settings
 from werewolf.agents import ChatModel, LocalAgent, ModelFailure, PERSONALITIES
 from werewolf.game import Game
 from werewolf.rules import BOARDS
@@ -194,7 +194,8 @@ class GameTests(unittest.TestCase):
             root = Path(directory)
             (root / ".env").write_text(
                 '# 本地模型\nWEREWOLF_BASE_URL=http://localhost:11434/v1\n'
-                'WEREWOLF_MODEL="example-model"\nWEREWOLF_API_KEY=test=only\n',
+                'WEREWOLF_MODEL="example-model"\nWEREWOLF_API_KEY=test=only\n'
+                'WEREWOLF_LOG_LEVEL=WARNING\nWEREWOLF_LOG_FILE="logs/game.log"\n',
                 encoding="utf-8-sig",
             )
             with patch("werewolf.__main__.__file__", str(root / "werewolf" / "__main__.py")), \
@@ -203,6 +204,8 @@ class GameTests(unittest.TestCase):
                     "WEREWOLF_BASE_URL": "http://localhost:11434/v1",
                     "WEREWOLF_MODEL": "override", "WEREWOLF_API_KEY": "test=only",
                 })
+                self.assertEqual(project_settings()["WEREWOLF_LOG_LEVEL"], "WARNING")
+                self.assertEqual(project_settings()["WEREWOLF_LOG_FILE"], "logs/game.log")
 
     def test_chat_requests_constrain_each_action_to_legal_options(self):
         model = ChatModel("http://localhost:1234/v1", "deployment/any-name:v2")
@@ -253,10 +256,14 @@ class GameTests(unittest.TestCase):
             with self.assertRaises(ModelFailure):
                 model.decide(view)
         game = Game(42, model)
-        with patch("werewolf.agents.urlopen", return_value=reply("bad JSON")) as post:
+        with patch("werewolf.agents.urlopen", return_value=reply("bad JSON")) as post, \
+                self.assertLogs("werewolf.game", level="WARNING") as captured:
             while not game.winner:
                 game.step()
             self.assertEqual(post.call_count, 1)
+        self.assertEqual(len(captured.records), 1)
+        self.assertIn("cause=JSONDecodeError", captured.output[0])
+        self.assertNotIn("bad JSON", captured.output[0])
         self.assertTrue(game.snapshot()["fallback"])
         self.assertEqual(Counter(e["kind"] for e in game.snapshot(True)["events"])["service"], 1)
 

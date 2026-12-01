@@ -1,7 +1,10 @@
 """One local table shared by the command line and the spectator console."""
 
 import json
+import logging
 import secrets
+import sys
+import traceback
 from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +13,8 @@ from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from .game import Game
+
+logger = logging.getLogger(__name__)
 
 WEB = Path(__file__).with_name("web")
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
@@ -24,8 +29,32 @@ class TableServer(ThreadingHTTPServer):
         self.game = Game(seed, model, players, rule)
         super().__init__(("127.0.0.1", port), Handler)
 
+    def handle_error(self, request, client_address):
+        kind, _, tb = sys.exc_info()
+        frame = traceback.extract_tb(tb)[-1]
+        logger.error("处理请求时发生异常 game=%s error=%s location=%s:%d (%s)", self.game.id,
+                     kind.__name__, Path(frame.filename).name, frame.lineno, frame.name)
+
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # The base handler includes raw request lines in some error messages.
+        # log_request below records access using only known methods and routes.
+        pass
+
+    def log_request(self, code="-", size="-"):
+        status = int(code) if str(code).isdigit() else 0
+        route = getattr(self, "path", "").partition("?")[0]
+        if route not in ASSETS and route not in ("/api/game", "/api/step", "/api/action", "/api/new"):
+            route = "<unknown>"
+        method = self.command if self.command in ("GET", "POST") else "<unknown>"
+        level = logging.DEBUG
+        if status >= 500:
+            level = logging.ERROR
+        elif status >= 400 and status != 409:
+            level = logging.WARNING
+        logger.log(level, "HTTP method=%s route=%s status=%d", method, route, status)
+
     def _send(self, data, mime, status=200, cookie=None):
         self.send_response(status)
         self.send_header("Content-Type", mime)

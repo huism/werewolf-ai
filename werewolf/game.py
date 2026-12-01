@@ -1,3 +1,4 @@
+import logging
 import random
 import secrets
 from collections import Counter
@@ -5,6 +6,8 @@ from uuid import uuid4
 
 from .agents import LocalAgent, ModelFailure, NAMES, PERSONALITIES
 from .rules import BOARDS, DEFAULT_RULE, RULES, table_config
+
+logger = logging.getLogger(__name__)
 
 
 ROLES = BOARDS[6]
@@ -44,6 +47,8 @@ class Game:
         self.notes = {}
         self.revealed = set()
         self._emit("setup", f"{players}位玩家已就座，本局采用{self.config['name']}规则。")
+        logger.info("对局开始 game=%s players=%d rule=%s mode=%s engine=%s", self.id, players,
+                    self.config["rule"], "player" if human else "spectator", "model" if model else "local")
 
     def _emit(self, kind, text, *, audience=None, actor=None, target=None, reason=None, sealed=None):
         event = {"kind": kind, "text": text, "day": self.day, "phase": self.phase, "step": self.version,
@@ -89,6 +94,9 @@ class Game:
                 return self.model.decide(view)
             except ModelFailure as exc:
                 self.fallback = True
+                cause = exc.__cause__ or exc
+                logger.warning("模型决策失败，本局改用本地策略 game=%s step=%d cause=%s http_status=%s",
+                               self.id, self.version, type(cause).__name__, getattr(cause, "code", "-"))
                 self._emit("service", f"{exc}，本局后续由本地策略接管。", audience=())
         return self.agents[seat].decide(view)
 
@@ -97,6 +105,7 @@ class Game:
 
     def _night(self):
         self.day += 1
+        logger.info("进入夜间 game=%s day=%d", self.id, self.day)
         self.progress = "全桌闭眼"
         self.night_wolves = sorted(s for s in self.alive if self.roles[s] == "狼人")
         self.hunt_slot = 0
@@ -191,6 +200,7 @@ class Game:
         self.phase = self.upcoming = "end"
         self.progress = reason
         self._emit("result", f"{reason}，{self.winner}阵营获胜。")
+        logger.info("对局结束 game=%s day=%d step=%d winner=%s", self.id, self.day, self.version, self.winner)
         return True
 
     def _hunter_skill(self, eliminated):
@@ -286,6 +296,7 @@ class Game:
             return
         self.version += 1
         self.phase = self.upcoming
+        logger.debug("对局推进 game=%s step=%d phase=%s", self.id, self.version, self.phase)
         actions = {"night": self._night, "hunt": self._hunt, "inspect": self._inspect,
                    "witch": self._witch, "dawn": self._dawn, "speech": self._speech,
                    "vote": self._vote, "runoff": self._vote, "reveal": self._reveal, "tally": self._tally}

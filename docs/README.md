@@ -14,6 +14,7 @@
 | 我要做什么 | 直接入口 |
 | --- | --- |
 | 启动服务、换端口、终端模拟或配置模型 | [根目录 README](../README.md) · [命令行参数](../werewolf/__main__.py) |
+| 调整运行日志或排查故障 | [级别、文件和启动示例](../README.md#运行日志) · [日志配置实现](../werewolf/logging_config.py) |
 | 核对板型、胜法和规则出处 | [项目采用的规则与出处](../README.md#本桌规则) · [板型配置](../werewolf/rules.py) · [裁判结算](../werewolf/game.py) |
 | 核对某位 AI 能获得哪些信息、为什么这样投票 | [席位观察与事件](../werewolf/game.py) · [性格权重和模型协议](../werewolf/agents.py) |
 | 定位视角切换、真人席位和多窗口冲突 | [实现方案](实现方案.md) · [HTTP 服务](../werewolf/server.py) · [浏览器交互](../werewolf/web/app.js) |

@@ -1,11 +1,15 @@
 """Players receive a seat-specific observation and a finite set of legal choices."""
 
 import json
+import logging
 import random
 from dataclasses import dataclass
 from http.client import HTTPException
+from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+logger = logging.getLogger(__name__)
 
 
 NAMES = ["渡鸦", "白桦", "余烬", "夜莺", "青苔", "苍石", "银杏", "山雀", "流萤"]
@@ -167,6 +171,7 @@ class ChatModel:
         while True:
             body = {**payload, **{key: options[key] for key in fields}}
             request = Request(self.url, json.dumps(body).encode(), headers)
+            started = monotonic()
             try:
                 with urlopen(request, timeout=120) as response:
                     result = json.load(response)
@@ -174,10 +179,12 @@ class ChatModel:
                 if not fields or exc.code not in (400, 422):
                     raise
                 exc.close()
+                logger.warning("模型请求参数被拒，移除可选参数后重试 http_status=%d field=%s", exc.code, fields[0])
                 # Keep structured output if possible, then try plain Chat Completions.
                 fields = fields[1:]
                 continue
             self.optional_fields = fields
+            logger.debug("模型请求完成 elapsed_ms=%d", (monotonic() - started) * 1000)
             return result
 
     def decide(self, view):
